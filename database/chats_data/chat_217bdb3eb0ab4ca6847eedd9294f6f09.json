@@ -1,0 +1,13 @@
+{
+  "session_id": "217bdb3e-b0ab-4ca6-847e-edd9294f6f09",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Jarvis, how are you? Jarvis, how are you listening me?"
+    },
+    {
+      "role": "assistant",
+      "content": "I'm functioning properly, Sir. I'm listening to you through the microphone on your device, picking up your voice and processing it into text to understand your requests."
+    }
+  ]
+}

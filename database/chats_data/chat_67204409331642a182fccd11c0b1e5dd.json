@@ -1,0 +1,45 @@
+{
+  "session_id": "67204409-3316-42a1-82fc-cd11c0b1e5dd",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Hey, Jarvis, how are you?"
+    },
+    {
+      "role": "assistant",
+      "content": "I'm functioning well, Sir. Ready to assist you with anything you need."
+    },
+    {
+      "role": "user",
+      "content": "Was experiencing interference. Please check all Emma."
+    },
+    {
+      "role": "assistant",
+      "content": "I'm not aware of any device or system called \"Emma\" that I can check. Could you please provide more information or context about what you mean by \"Emma\"?"
+    },
+    {
+      "role": "user",
+      "content": "Any device or system called Emma that I can check?"
+    },
+    {
+      "role": "assistant",
+      "content": "No, I'm not aware of any device or system with that name that I can check."
+    },
+    {
+      "role": "user",
+      "content": "I'm not aware of any device or system."
+    },
+    {
+      "role": "assistant",
+      "content": "It seems I was asking you a question, Sir."
+    },
+    {
+      "role": "user",
+      "content": "Seems I was."
+    },
+    {
+      "role": "assistant",
+      "content": "We both were, Sir."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "session_id": "90a3d7aa-67e4-47c6-acb3-9ab2e1c91995",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What can you do?"
+    },
+    {
+      "role": "assistant",
+      "content": "I can answer questions, open applications and websites, play music and videos, generate images, write content, and analyze camera images."
+    }
+  ]
+}

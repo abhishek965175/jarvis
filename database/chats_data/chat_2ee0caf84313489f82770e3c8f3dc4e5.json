@@ -1,0 +1,13 @@
+{
+  "session_id": "2ee0caf8-4313-489f-8277-0e3c8f3dc4e5",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Tell me a fun fact"
+    },
+    {
+      "role": "assistant",
+      "content": "The shortest war in history was between Britain and Zanzibar on August 27, 1896, and lasted only 38 minutes."
+    }
+  ]
+}

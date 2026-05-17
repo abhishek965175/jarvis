@@ -1,0 +1,69 @@
+{
+  "session_id": "9f3ba07a-18d7-4d1d-9876-e9555f8adf0d",
+  "messages": [
+    {
+      "role": "user",
+      "content": "HR 20 open camera"
+    },
+    {
+      "role": "assistant",
+      "content": "Opening the webcam for you."
+    },
+    {
+      "role": "user",
+      "content": "just turn off webcam"
+    },
+    {
+      "role": "assistant",
+      "content": "I'm here to help, but I can't turn off your webcam. If you'd like to describe the image or ask a question about it, I'd be happy to help."
+    },
+    {
+      "role": "user",
+      "content": "Idhar Hai idhar"
+    },
+    {
+      "role": "assistant",
+      "content": "Let me take a look..."
+    },
+    {
+      "role": "user",
+      "content": "hey Jarvis Tum Hindi samajh sakte ho"
+    },
+    {
+      "role": "assistant",
+      "content": "Hindi bhi bolta hoon, Abhishek sir. Kya chahte hain?"
+    },
+    {
+      "role": "user",
+      "content": "Main Chahta Hun Ki Mere Liye Tum YouTube open karo"
+    },
+    {
+      "role": "assistant",
+      "content": "I've opened YouTube for you."
+    },
+    {
+      "role": "user",
+      "content": "kya tum mujhe bata sakte ho aaj ka mausam kaisa hai"
+    },
+    {
+      "role": "assistant",
+      "content": "Aaj ka mausam kuchh barish aur thandi hawa ke sath hai. Delhi mein partly cloudy skies aur occasional rain aur thunderstorms ki sambhavna hai."
+    },
+    {
+      "role": "user",
+      "content": "can you describe in English"
+    },
+    {
+      "role": "assistant",
+      "content": "Let me take a look..."
+    },
+    {
+      "role": "user",
+      "content": "can you describe in English"
+    },
+    {
+      "role": "assistant",
+      "content": "The image shows a man lying down. He has dark hair and a short beard, and is looking at the camera with a neutral expression. He appears to be resting on a red blanket or bedspread, with a blue sheet or mosquito net above him against a white background."
+    }
+  ]
+}

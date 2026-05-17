@@ -1,0 +1,13 @@
+{
+  "session_id": "6dd8c396-75b2-497d-92da-b2fed656f0ca",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Hey, Jarvis, how are you?"
+    },
+    {
+      "role": "assistant",
+      "content": "I'm functioning properly, Sir. All systems are online and ready to assist you."
+    }
+  ]
+}
