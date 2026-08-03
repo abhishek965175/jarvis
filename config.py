@@ -7,7 +7,18 @@ from dotenv import load_dotenv
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).parent
-load_dotenv(BASE_DIR / ".env")
+ENV_FILE = BASE_DIR / ".env"
+ENV_EXAMPLE = BASE_DIR / ".env.example"
+
+if not ENV_FILE.exists() and ENV_EXAMPLE.exists():
+    import shutil
+    try:
+        shutil.copy(ENV_EXAMPLE, ENV_FILE)
+        logger.info("Created .env file from .env.example")
+    except Exception as e:
+        logger.warning("Could not auto-create .env file: %s", e)
+
+load_dotenv(ENV_FILE)
 
 LEARNING_DATA_DIR = BASE_DIR / "database" / "learning_data"
 CHATS_DATA_DIR = BASE_DIR / "database" / "chats_data"

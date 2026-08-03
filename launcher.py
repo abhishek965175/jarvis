@@ -11,6 +11,7 @@ import time
 import signal
 import threading
 import webbrowser
+import shutil
 from pathlib import Path
 
 # Reconfigure stdout/stderr to use UTF-8 and handle encoding errors gracefully on Windows
@@ -46,14 +47,30 @@ def get_project_root() -> Path:
         return Path(__file__).parent
 
 
-def find_python(project_root: Path) -> str:
-    """Find the Python executable in the project's .venv."""
-    venv_python = project_root / ".venv" / "Scripts" / "python.exe"
-    if venv_python.exists():
-        return str(venv_python)
+import shutil
 
-    # Fallback: try system python
-    return sys.executable
+
+def find_python(project_root: Path) -> str:
+    """Find the Python executable in the project's .venv or system PATH."""
+    # 1. Check local virtual environment (.venv / venv)
+    for venv_dir in [".venv", "venv", "env"]:
+        venv_python = project_root / venv_dir / "Scripts" / "python.exe"
+        if venv_python.exists():
+            return str(venv_python)
+        venv_python_unix = project_root / venv_dir / "bin" / "python"
+        if venv_python_unix.exists():
+            return str(venv_python_unix)
+
+    # 2. Find system python on PATH (must not be JARVIS.exe)
+    python_in_path = shutil.which("python") or shutil.which("python3")
+    if python_in_path and not python_in_path.lower().endswith("jarvis.exe"):
+        return python_in_path
+
+    # 3. If running as plain python script, fallback to sys.executable
+    if not getattr(sys, 'frozen', False) and not sys.executable.lower().endswith("jarvis.exe"):
+        return sys.executable
+
+    return "python"
 
 
 def print_banner():
