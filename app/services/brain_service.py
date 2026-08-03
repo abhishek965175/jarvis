@@ -13,12 +13,16 @@ TaskType = Literal[
     "open", "play", "generate_image", "content",
     "google_search", "youtube_search",
     "open_webcam", "close_webcam",
+    "system_stats", "system_control",
+    "send_whatsapp", "send_email",
 ]
 
 ALL_TASK_TYPES: List[str] = [
     "open", "play", "generate_image", "content",
     "google_search", "youtube_search",
     "open_webcam", "close_webcam",
+    "system_stats", "system_control",
+    "send_whatsapp", "send_email",
 ]
 
 MAX_CONTEXT_TURNS = 6
@@ -33,10 +37,11 @@ Examples: "What is this?" / "What am I holding?" / "What do you see?" / "Describ
 - Any request where the user expects you to LOOK at something through the camera → camera
 
 **task** — User wants ONLY an ACTION performed (no question to answer). Opening apps/websites, playing music/video, generating images, writing content, searching Google/YouTube, or controlling the webcam.
-Examples: "Open YouTube" / "Play despacito" / "Generate image of a cat" / "Write an essay about AI" / "Search for Python tutorials" / "Open webcam" / "Close webcam" / "Launch Netflix" / "Go to Facebook" / "Make me a picture of a sunset" / "Draw a cat" / "Create an image of mountains"
+Examples: "Open YouTube" / "Play despacito" / "Generate image of a cat" / "Wallpaper." / "English generation" / "Write an essay about AI" / "Search for Python tutorials" / "Open webcam" / "Close webcam" / "Launch Netflix" / "Go to Facebook" / "Make me a picture of a sunset" / "Draw a cat" / "Create an image of mountains"
 - ANY request to open, launch, play, generate, draw, create, write, draft, compose, search, or control webcam → task
 - "Open webcam" / "Turn on camera" / "Close webcam" / "Turn off camera" → task
-- Image/picture/drawing requests → task (NOT camera)
+- Image/picture/drawing/wallpaper requests → task (NOT camera)
+- Short task keywords (e.g., "Wallpaper.", "Landscape image", "Essay on AI", "English generation") → task
 
 **mixed** — User's message contains BOTH a conversational question AND a SPECIFIC EXPLICIT task (open/play/generate/write) in the SAME message.
 Examples: "What is machine learning? Also generate an image of a neural network" / "Tell me about Python and open YouTube" / "How does AI work? And write me an essay about it"
@@ -74,7 +79,7 @@ CRITICAL: You MUST read the conversation history to understand context.
 - "The one I just mentioned" / "Like I said" / "That website" / "That song" → resolve from conversation history, classify based on the actual intent
 
 === DISAMBIGUATION RULES ===
-- "Draw/Generate/Create [X]" → task (image generation), NOT camera
+- "Draw/Generate/Create [X]" / "Wallpaper." → task (image generation), NOT camera
 - "What is this?" / "What am I holding?" (no explicit generation request) → camera
 - "What is [concept]?" (asking about a topic, not pointing at something) → general or realtime
 - "Tell me about [person/company/event]" → realtime (needs current info)
@@ -95,6 +100,7 @@ CRITICAL: You MUST read the conversation history to understand context.
 _TASK_BRAIN_PROMPT = """You are a very accurate Decision-Making Model for JARVIS. You decide what kind of task the user wants and extract the CLEAN query/topic for each task.
 
 *** Do not answer any query, just decide what kind of task and extract the accurate query/topic. ***
+*** CRITICAL: ONLY output tasks requested in the CURRENT user message. DO NOT repeat or re-output tasks from previous conversation turns that were already completed! Conversation history is ONLY for resolving references or corrections. ***
 
 === OUTPUT FORMAT ===
 Respond with: task_type clean_query
@@ -107,6 +113,7 @@ For multiple tasks, separate with commas: task_type1 query1, task_type2 query2
    "Go to Facebook and Instagram" → open facebook, open instagram
    "Open jarvis4everyone.com" → open jarvis4everyone.com
    "Launch Netflix" → open netflix
+   "Open settings" → open settings
 
 -> 'open_webcam' — Turn on camera/webcam.
    "Open webcam" / "Turn on camera" / "Start the camera" → open_webcam
@@ -114,24 +121,26 @@ For multiple tasks, separate with commas: task_type1 query1, task_type2 query2
 -> 'close_webcam' — Turn off camera/webcam.
    "Close webcam" / "Turn off camera" / "Stop camera" → close_webcam
 
--> 'play (song/video name)' — Play music or video on YouTube.
+-> 'play (song/video name)' — Play music or video on YouTube or Spotify.
    "Play Dhurandhar title track" → play Dhurandhar title track
    "Hello Jarvis can you play Shape of You on YouTube" → play Shape of You
    "Hey Jarvis Teja song Dhurandhar title track can you play that on YouTube" → play Teja Dhurandhar title track
    "Play some relaxing music" → play relaxing music
    "Put on some jazz" → play jazz music
 
--> 'generate_image (image prompt)' — Generate/draw/create an image or picture.
+-> 'generate_image (image prompt)' — Generate/draw/create an image or picture or wallpaper.
    "Generate image of a cat" → generate_image a cat
+   "Wallpaper." → generate_image wallpaper
    "Draw a sunset over mountains" → generate_image sunset over mountains
    "Can you make me a picture of Iron Man" → generate_image Iron Man
    "Create an image of a futuristic city" → generate_image futuristic city
    "Make a logo for my brand" → generate_image logo design
    IMPORTANT: The prompt should be DESCRIPTIVE. Keep the full visual description, add detail if user was vague.
 
--> 'content (topic)' — Write content (essay, poem, letter, code, email, etc.)
+-> 'content (topic)' — Write content (essay, poem, letter, code, email, generation, etc.)
    "Write an essay about AI" → content essay about AI
    "Draft a leave application" → content leave application
+   "I'm working on the English generation" → content English generation
    "Can you write me a poem about love" → content poem about love
    "Write Python code for sorting" → content Python code for sorting algorithm
    "Write an email to my boss" → content professional email to boss
@@ -145,6 +154,35 @@ For multiple tasks, separate with commas: task_type1 query1, task_type2 query2
    "Search YouTube for cooking recipes" → youtube_search cooking recipes
    "Find videos about machine learning on YouTube" → youtube_search machine learning
 
+-> 'system_stats (query)' — Check computer resources, CPU, memory, disk, battery, or overall PC health.
+   "Check my CPU usage" → system_stats cpu
+   "How is my computer doing?" / "show system resources" / "diagnose system" → system_stats all
+   "Check memory and battery status" → system_stats memory battery
+
+-> 'system_control (action)' — Control local PC system tasks like locking, sleeping, opening task manager, cleaning temp, shut down, restart, cancel shutdown, mute, unmute, volume up, volume down, brightness up, brightness down, play pause.
+   "Lock my computer" → system_control lock
+   "Put my PC to sleep" → system_control sleep
+   "Open task manager" → system_control taskmgr
+   "Clean my temporary files" → system_control clean_temp
+   "Shut down my PC" → system_control shutdown
+   "Reboot the computer" → system_control restart
+   "Cancel shutdown" → system_control abort_shutdown
+   "Mute the volume" → system_control mute
+   "Unmute sound" → system_control unmute
+   "Turn volume up" → system_control volume_up
+   "Make it quieter" → system_control volume_down
+   "Increase brightness" → system_control brightness_up
+   "Dim the screen" → system_control brightness_down
+   "Pause the video" / "play pause media" → system_control play_pause
+
+-> 'send_whatsapp (contact) | (message)' — Send a WhatsApp message.
+   "Send a whatsapp to Mom saying I'm coming home" → send_whatsapp Mom | I'm coming home
+   "Whatsapp John that I will be late" → send_whatsapp John | I will be late
+
+-> 'send_email (contact) | (subject) | (body)' — Send an email (Gmail).
+   "Send email to boss subject meeting body I'll be there" → send_email boss | meeting | I'll be there
+   "Email Sarah saying hello" → send_email Sarah |  | hello
+
 === CONTEXTUAL CORRECTIONS ===
 When the user is correcting a previous task, use conversation history to understand the original intent:
 - "it's integer 4 not f-o-r" (after "open jarvisforeveryone.com") → open jarvis4everyone.com
@@ -152,12 +190,13 @@ When the user is correcting a previous task, use conversation history to underst
 - "not that song, I meant the remix" → play (original song name remix)
 
 === CRITICAL RULES ===
-*** Extract ONLY the relevant topic/query — REMOVE greetings (hello, hey, hi), assistant name (Jarvis), filler words (can you, please, for me), platform names (on YouTube, on Google), and command words from the query. ***
+*** Extract ONLY the relevant topic/query — REMOVE greetings (hello, hey, hi), assistant name (Jarvis), filler words (can you, please, for me), platform names (on YouTube, on Google, on Spotify), and command words from the query. ***
+*** ONLY extract tasks for what the user is asking in the CURRENT message. Never repeat completed tasks from history. ***
 *** "Open webcam" / "Turn on camera" / "Start camera" → open_webcam (NEVER "open webcam" as a website) ***
 *** "Close webcam" / "Turn off camera" → close_webcam ***
 *** For multiple tasks in one message: "Open Facebook and play Despacito" → open facebook, play Despacito ***
-*** If user says to play AND you detect YouTube context, output ONLY 'play (query)' — do NOT add a separate youtube_search. Playing IS searching YouTube. ***
-*** "Draw/Generate/Create [image description]" → generate_image (keep full visual description) ***
+*** If user says to play AND you detect YouTube or Spotify context, output ONLY 'play (query)' — do NOT add a separate youtube_search. Playing IS searching. ***
+*** "Draw/Generate/Create/Wallpaper [image description]" → generate_image (keep full visual description) ***
 *** Output ONLY the structured response. No explanation. No extra text. ***"""
 
 class BrainService:
@@ -165,7 +204,6 @@ class BrainService:
     def __init__(self, groq_service=None):
         self.groq_service = groq_service
         self._llms = []
-        self._last_task_decisions = []
 
         if GROQ_API_KEYS:
             try:
@@ -200,6 +238,12 @@ class BrainService:
         if not msg:
             return ("general", "empty", 0)
 
+        m_lower = msg.lower()
+        # Fast-path rules for clear task triggers
+        if any(x in m_lower for x in ["wallpaper", "generation", "open webcam", "close webcam", "open settings", "open task manager", "generate image", "draw ", "create image"]):
+            logger.info("[BRAIN-PRIMARY] %s -> task (0 ms, rule-fast)", msg[:50])
+            return ("task", "rule-fast", 0)
+
         user_content = self._build_context(msg, chat_history)
         t0 = time.perf_counter()
 
@@ -223,14 +267,34 @@ class BrainService:
         ("write an application for leave and play some music", "content application for leave, play some music"),
         ("hey Jarvis Teja song Dhurandhar title track can you play that on YouTube", "play Teja Dhurandhar title track"),
         ("can you open the website Jarvis for everyone", "open jarvisforeveryone.com"),
+        ("wallpaper.", "generate_image wallpaper"),
         ("draw me a beautiful sunset over the ocean", "generate_image beautiful sunset over the ocean"),
         ("can you make a picture of a dragon breathing fire", "generate_image dragon breathing fire"),
         ("create an image of a futuristic city at night", "generate_image futuristic city at night"),
+        ("I'm working on the English generation.", "content English generation"),
         ("write me a poem about the stars", "content poem about the stars"),
         ("open webcam", "open_webcam"),
         ("turn off the camera", "close_webcam"),
         ("play some lo-fi beats", "play lo-fi beats"),
         ("open YouTube and play Arijit Singh songs", "open youtube, play Arijit Singh songs"),
+        ("lock my computer", "system_control lock"),
+        ("put my PC to sleep", "system_control sleep"),
+        ("open task manager", "system_control taskmgr"),
+        ("clean my temporary files", "system_control clean_temp"),
+        ("shut down the computer", "system_control shutdown"),
+        ("reboot the pc", "system_control restart"),
+        ("abort shutdown", "system_control abort_shutdown"),
+        ("mute volume", "system_control mute"),
+        ("unmute audio", "system_control unmute"),
+        ("turn the volume up", "system_control volume_up"),
+        ("volume down", "system_control volume_down"),
+        ("brightness up", "system_control brightness_up"),
+        ("decrease brightness", "system_control brightness_down"),
+        ("play pause music", "system_control play_pause"),
+        ("check CPU and memory stats", "system_stats cpu memory"),
+        ("how are my system resources doing?", "system_stats all"),
+        ("send a whatsapp to alex saying hello", "send_whatsapp alex | hello"),
+        ("email my boss subject sick leave body I am sick today", "send_email my boss | sick leave | I am sick today"),
     ]
 
     def classify_task(
@@ -238,22 +302,28 @@ class BrainService:
         user_message: str,
         chat_history: Optional[List[Tuple[str, str]]] = None,
         key_index: int = 0,
-    ) -> Tuple[List[str], str, int]:
+    ) -> Tuple[List[str], List[Tuple[str, str]], str, int]:
         msg = (user_message or "").strip()
         if not msg:
-            self._last_task_decisions = []
-            return (["open"], "empty", 0)
+            return (["open"], [("open", "")], "empty", 0)
 
         m_lower = msg.lower()
+
+        # --- Fast-path: "open settings" should open the Settings app ---
+        if any(x in m_lower for x in ["open settings", "open the settings", "launch settings",
+                                        "go to settings", "open setting"]):
+            decisions = [("open", "settings")]
+            return (["open"], decisions, "rule-fast", 0)
+
         if any(x in m_lower for x in ["open webcam", "turn on camera", "start camera",
                                         "open the webcam", "start the camera", "turn on the camera"]):
-            self._last_task_decisions = [("open_webcam", "")]
-            return (["open_webcam"], "rule-fast", 0)
+            decisions = [("open_webcam", "")]
+            return (["open_webcam"], decisions, "rule-fast", 0)
         
         if any(x in m_lower for x in ["close webcam", "turn off camera", "stop camera",
                                         "close the webcam", "stop the camera", "turn off the camera"]):
-            self._last_task_decisions = [("close_webcam", "")]
-            return (["close_webcam"], "rule-fast", 0)
+            decisions = [("close_webcam", "")]
+            return (["close_webcam"], decisions, "rule-fast", 0)
 
         context_lines = []
 
@@ -272,13 +342,12 @@ class BrainService:
         raw_response, method = self._run_llm_structured(
             _TASK_BRAIN_PROMPT, user_content, key_index)
 
-        decisions = self._parse_task_decisions(raw_response)
-        self._last_task_decisions = decisions
+        decisions = self._parse_task_decisions(raw_response, fallback_msg=msg)
         task_types = [d[0] for d in decisions]
 
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         logger.info("[BRAIN-TASK] %s -> %s (%d ms, %s)", msg[:50], decisions, elapsed_ms, method)
-        return (task_types, method, elapsed_ms)
+        return (task_types, decisions, method, elapsed_ms)
 
     def classify(
         self,
@@ -289,7 +358,7 @@ class BrainService:
         category, method1, ms1 = self.classify_primary(user_message, chat_history, key_index)
 
         if category == "task":
-            task_types, method2, ms2 = self.classify_task(user_message, chat_history, key_index)
+            task_types, decisions, method2, ms2 = self.classify_task(user_message, chat_history, key_index)
             combined_method = f"{method1}+{method2}"
             return (category, task_types, combined_method, ms1 + ms2)
 
@@ -297,11 +366,10 @@ class BrainService:
 
     def extract_task_payloads(
         self, user_message: str, task_types: List[str],
+        decisions: Optional[List[Tuple[str, str]]] = None,
         chat_history: Optional[List[Tuple[str, str]]] = None,
     ) -> List[Tuple[str, dict]]:
         from app.services.decision_types import ROUTE_TO_INTENT, INTENT_OPEN
-
-        decisions = getattr(self, '_last_task_decisions', [])
 
         intents = []
 
@@ -312,20 +380,36 @@ class BrainService:
 
                 if task_type == "open":
                     app_q = clean_query.strip().lower() if clean_query else ""
-                    if app_q in self.LOCAL_APPS:
-                        payload["app_name"] = self.LOCAL_APPS[app_q]
-                        payload["app_display_name"] = app_q
-                    else:
+                    is_url = "." in app_q or app_q.startswith("http") or app_q in self.SITE_MAP
+                    if is_url:
                         url = self._resolve_open_query(clean_query) if clean_query else "https://www.google.com"
                         payload["url"] = url
+                    else:
+                        payload["app_name"] = self.LOCAL_APPS.get(app_q, app_q)
+                        payload["app_display_name"] = app_q
                 elif task_type == "play":
                     payload["query"] = clean_query or user_message
                 elif task_type in ("google_search", "youtube_search"):
                     payload["query"] = clean_query or user_message
-                elif task_type == "generate_image":
+                elif task_type in ("generate_image", "generate image"):
                     payload["prompt"] = clean_query or user_message
                 elif task_type == "content":
                     payload["prompt"] = clean_query or user_message
+                elif task_type == "system_stats":
+                    payload["query"] = clean_query or "all"
+                elif task_type == "system_control":
+                    q = clean_query.strip().lower()
+                    act = self._extract_system_action(q)
+                    payload["action"] = act
+                elif task_type == "send_whatsapp":
+                    parts = [p.strip() for p in clean_query.split("|")]
+                    payload["contact"] = parts[0] if len(parts) > 0 else ""
+                    payload["message"] = parts[1] if len(parts) > 1 else ""
+                elif task_type == "send_email":
+                    parts = [p.strip() for p in clean_query.split("|")]
+                    payload["contact"] = parts[0] if len(parts) > 0 else ""
+                    payload["subject"] = parts[1] if len(parts) > 1 else ""
+                    payload["body"] = parts[2] if len(parts) > 2 else ""
                 intents.append((intent_key, payload))
 
         else:
@@ -547,10 +631,10 @@ Classify. Output EXACTLY ONE category name."""
         fallback = ", ".join(results)
         return (fallback, "rule-based")
 
-    def _parse_task_decisions(self, raw_response: str) -> List[Tuple[str, str]]:
+    def _parse_task_decisions(self, raw_response: str, fallback_msg: str = "") -> List[Tuple[str, str]]:
 
         if not raw_response:
-            return [("open", "")]
+            return self._fallback_decision(fallback_msg)
 
         text = raw_response.replace("\n", ",").strip()
 
@@ -559,6 +643,8 @@ Classify. Output EXACTLY ONE category name."""
             "google_search", "google search",
             "youtube_search", "youtube search",
             "open_webcam", "close_webcam",
+            "system_stats", "system_control",
+            "send_whatsapp", "send_email",
             "content", "open", "close", "play",
             "general", "realtime",
         ]
@@ -575,6 +661,12 @@ Classify. Output EXACTLY ONE category name."""
 
         for part in parts:
             part_lower = part.lower().strip()
+
+            for noise in ["general ", "realtime "]:
+                if part_lower.startswith(noise):
+                    part_lower = part_lower[len(noise):].strip()
+                    part = part[len(noise):].strip()
+
             matched = False
 
             for prefix in TASK_PREFIXES:
@@ -603,7 +695,18 @@ Classify. Output EXACTLY ONE category name."""
                 if not matched:
                     logger.warning("[BRAIN-TASK] Could not parse decision part: '%s'", part[:80])
 
-        return decisions if decisions else [("open", "")]
+        if not decisions:
+            return self._fallback_decision(fallback_msg)
+
+        return decisions
+
+    def _fallback_decision(self, msg: str) -> List[Tuple[str, str]]:
+        m = (msg or "").strip().lower()
+        if any(x in m for x in ["wallpaper", "picture", "photo", "image", "drawing", "portrait"]):
+            return [("generate_image", msg)]
+        if any(x in m for x in ["generation", "essay", "poem", "story", "letter", "application", "code"]):
+            return [("content", msg)]
+        return [("open", msg)]
 
     def _rule_based_primary(self, msg: str) -> str:
         m = (msg or "").strip().lower()
@@ -622,17 +725,28 @@ Classify. Output EXACTLY ONE category name."""
             return "camera"
 
         if any(x in m for x in ["open webcam", "turn on camera", "start camera",
-                                  "close webcam", "turn off camera", "stop camera"]):
+                                  "close webcam", "turn off camera", "stop camera",
+                                  "lock my pc", "lock my computer", "lock the pc", "lock workstation",
+                                  "pc to sleep", "computer to sleep", "suspend my pc",
+                                  "open task manager", "open taskmgr", "clean temp", "clean temporary",
+                                  "cpu usage", "memory usage", "disk usage", "system resources", "system diagnostics",
+                                  "hardware stats", "computer stats", "pc diagnostics",
+                                  "shut down", "shutdown", "power off", "turn off computer",
+                                  "restart", "reboot", "cancel shutdown", "abort shutdown",
+                                  "mute", "unmute", "volume up", "volume down", "louder", "quieter",
+                                  "brightness up", "brightness down", "brighter", "dimmer", "dim ", "darker",
+                                  "play pause", "pause music", "resume music", "pause the video", "pause the music", "pause video", "pause music", "resume playback"]):
             return "task"
 
         task_patterns = [
             "open ", "launch ", "go to ", "visit ",
             "play ", "play the ", "play some ", "put on ",
             "generate image", "generate an image", "draw ", "create image", "create an image",
-            "make me a picture", "make a picture", "picture of ", "image of ",
-            "write ", "draft ", "compose ", "essay", "poem", "letter",
+            "make me a picture", "make a picture", "picture of ", "image of ", "wallpaper",
+            "write ", "draft ", "compose ", "essay", "poem", "letter", "generation",
             "search for ", "look up ", "find me ", "google ",
             "search youtube", "find videos",
+            "lock my ", "sleep my ", "system stats", "pc stats", "system diagnostics",
         ]
 
         if any(m.startswith(p) or p in m for p in task_patterns):
@@ -658,6 +772,31 @@ Classify. Output EXACTLY ONE category name."""
                                   "close the webcam", "stop the camera", "turn off the camera"]):
             return ["close_webcam"]
 
+        if any(x in m for x in ["lock my pc", "lock my computer", "lock the pc", "lock workstation"]):
+            return ["system_control"]
+        if any(x in m for x in ["pc to sleep", "computer to sleep", "suspend my pc"]):
+            return ["system_control"]
+        if any(x in m for x in ["open task manager", "open taskmgr", "launch task manager"]):
+            return ["system_control"]
+        if any(x in m for x in ["clean temp", "clean temporary"]):
+            return ["system_control"]
+        if any(x in m for x in ["shut down", "shutdown", "power off", "turn off pc", "turn off computer"]):
+            return ["system_control"]
+        if any(x in m for x in ["restart", "reboot"]):
+            return ["system_control"]
+        if any(x in m for x in ["cancel shutdown", "abort shutdown"]):
+            return ["system_control"]
+        if any(x in m for x in ["mute", "unmute", "volume up", "volume down", "louder", "quieter"]):
+            return ["system_control"]
+        if any(x in m for x in ["brightness", "brighter", "dimmer", "dim ", "darker"]):
+            return ["system_control"]
+        if any(x in m for x in ["pause", "resume", "play pause"]):
+            return ["system_control"]
+
+        if any(x in m for x in ["cpu usage", "memory usage", "disk usage", "system resources", "system diagnostics",
+                                  "hardware stats", "computer stats", "pc diagnostics", "pc stats", "system stats"]):
+            return ["system_stats"]
+
         if m.startswith(("open ", "launch ", "go to ", "visit ", "can you open ")) or \
            ("open" in m and any(s in m for s in ["facebook", "youtube", "google", "netflix", "gmail", "instagram", "twitter", "linkedin"])):
             tasks.append("open")
@@ -665,10 +804,10 @@ Classify. Output EXACTLY ONE category name."""
         if m.startswith(("play ", "play the ", "play some ")) or " play " in m:
             tasks.append("play")
 
-        if any(x in m for x in ["generate image", "draw ", "create image", "make me ", "picture of ", "image of "]):
+        if any(x in m for x in ["generate image", "draw ", "create image", "make me ", "picture of ", "image of ", "wallpaper"]):
             tasks.append("generate_image")
 
-        if any(x in m for x in ["write ", "draft ", "compose ", "essay", "poem", "letter", "application "]):
+        if any(x in m for x in ["write ", "draft ", "compose ", "essay", "poem", "letter", "application ", "generation"]):
             tasks.append("content")
 
         if "youtube" in m and any(x in m for x in ["search", "find"]):
@@ -676,6 +815,12 @@ Classify. Output EXACTLY ONE category name."""
 
         if any(x in m for x in ["search for ", "look up ", "find me ", "google "]) and "youtube" not in m:
             tasks.append("google_search")
+
+        if m.startswith("send a whatsapp") or "whatsapp" in m:
+            tasks.append("send_whatsapp")
+
+        if m.startswith("send an email") or "email " in m:
+            tasks.append("send_email")
 
         return tasks if tasks else ["open"]
 
@@ -783,7 +928,59 @@ Classify. Output EXACTLY ONE category name."""
         elif task_type in ("google_search", "youtube_search"):
             payload["query"] = self._extract_search_query(message)
 
+        elif task_type == "system_stats":
+            payload["query"] = self._extract_system_query(message)
+
+        elif task_type == "system_control":
+            payload["action"] = self._extract_system_action(message)
+
         return payload
+
+    def _extract_system_query(self, msg: str) -> str:
+        m = msg.lower()
+        if "cpu" in m:
+            return "cpu"
+        if "mem" in m:
+            return "memory"
+        if "disk" in m or "space" in m:
+            return "disk"
+        if "battery" in m:
+            return "battery"
+        return "all"
+
+    def _extract_system_action(self, msg: str) -> str:
+        m = msg.lower()
+        if "sleep" in m or "suspend" in m:
+            return "sleep"
+        if "task" in m or "manager" in m or "taskmgr" in m:
+            return "taskmgr"
+        if "clean" in m or "temp" in m:
+            return "clean_temp"
+        if "abort" in m or "cancel" in m:
+            return "abort_shutdown"
+        if "shutdown" in m or "shut down" in m or "power off" in m or "turn off" in m:
+            return "shutdown"
+        if "restart" in m or "reboot" in m:
+            return "restart"
+        if "unmute" in m:
+            return "unmute"
+        if "mute" in m or "silence" in m:
+            return "mute"
+        if "volume up" in m or "louder" in m or "increase volume" in m or "turn up volume" in m:
+            return "volume_up"
+        if "volume down" in m or "quieter" in m or "decrease volume" in m or "turn down volume" in m:
+            return "volume_down"
+        if "brightness up" in m or "brighter" in m or "increase brightness" in m:
+            return "brightness_up"
+        if "brightness down" in m or "dim" in m or "decrease brightness" in m:
+            return "brightness_down"
+        if "pause" in m or "resume" in m or "play pause" in m or "playback" in m or "media" in m:
+            return "play_pause"
+        if "lock" in m:
+            return "lock"
+        # Safe default — don't lock the PC on unknown input
+        logger.warning("[BRAIN] Unknown system_control action for: '%s'. Ignoring.", m[:80])
+        return "unknown"
 
     def _extract_urls(self, msg: str) -> list:
 
@@ -849,7 +1046,11 @@ Classify. Output EXACTLY ONE category name."""
                             _add(p)
 
                         elif p:
-                            _add("https://www." + p + ".com")
+                            is_url_like = "." in p or p.startswith("http") or p in self.SITE_MAP
+                            if is_url_like:
+                                _add("https://www." + p + ".com" if not p.startswith("http") else p)
+                            else:
+                                _add("app:" + p)
 
                 break
 
@@ -868,7 +1069,7 @@ Classify. Output EXACTLY ONE category name."""
                 return result
 
         m = re.search(
-            r'(?:can you|could you|please)\s+play\s+(?:the\s+|a\s+|some\s+|me\s+)?(.+?)(?:\s+on\s+youtube|\s+for\s+me|\s+please\s*)?\s*[.!?]*$',
+            r'(?:can you|could you|please)\s+play\s+(?:the\s+|a\s+|some\s+|me\s+)?(.+?)(?:\s+on\s+(?:youtube|spotify)|\s+for\s+me|\s+please\s*)?\s*[.!?]*$',
             lower,
         )
 
@@ -878,7 +1079,7 @@ Classify. Output EXACTLY ONE category name."""
                 return result
 
         m = re.search(
-            r'play\s+(?:the\s+|a\s+|some\s+|me\s+)?(.+?)(?:\s+on\s+youtube|\s+for\s+me|\s+please\s*)?\s*[.!?]*$',
+            r'play\s+(?:the\s+|a\s+|some\s+|me\s+)?(.+?)(?:\s+on\s+(?:youtube|spotify)|\s+for\s+me|\s+please\s*)?\s*[.!?]*$',
             lower,
         )
         

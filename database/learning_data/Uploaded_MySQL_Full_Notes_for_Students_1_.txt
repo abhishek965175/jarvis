@@ -1,0 +1,630 @@
+✅ MySQL Full Notes for Students
+
+📌 What is MySQL?
+
+MySQL is an open-source Relational Database Management System (RDBMS). It stores, organizes, and manages data using tables.
+
+📌 What is Data?
+
+Data is raw information that can be stored in a database — like numbers, text, or dates.
+
+📌 What is a Database?
+
+A database is a collection of related data that can be easily accessed, managed, and updated.
+
+📌 What is a Schema?
+
+A schema is the structure or design of a database. It defines how the data will be stored in tables, columns, and relationships.
+
+📌 What is a Table?
+
+A table stores data in rows and columns. Each row is a record, and each column is a field.
+
+📌 What is a Query?
+
+A query is an SQL statement to interact with the database — to create, insert, update, delete, or fetch data.
+
+📌 Types Of SQL
+
+📌 DDL - Data Definition Language
+
+Used to define or change the structure of the database.
+
+CREATE: Create a new database or table.
+
+ALTER: Modify a table.
+
+DROP: Delete a table or database.
+
+TRUNCATE: Remove all rows from a table but keep its structure.
+
+Examples:
+
+CREATE TABLE students (id INT, name VARCHAR(50));
+
+ALTER TABLE students ADD age INT;
+
+DROP TABLE students;
+
+TRUNCATE TABLE students;
+
+📌 DML - Data Manipulation Language
+
+Used to manipulate data.
+
+INSERT: Add data.
+
+UPDATE: Change data.
+
+DELETE: Remove data.
+
+Examples:
+
+INSERT INTO students VALUES (1, 'Neetu', 22);
+
+UPDATE students SET name = 'Neetu Yadav' WHERE id = 1;
+
+DELETE FROM students WHERE id = 1;
+
+📌 DCL - Data Control Language
+
+Used to control permissions.
+
+GRANT: Give permissions.
+
+REVOKE: Take back permissions.
+
+Examples:
+
+GRANT SELECT ON school.* TO 'user'@'localhost';
+
+REVOKE SELECT ON school.* FROM 'user'@'localhost';
+
+📌 TCL - Transaction Control Language
+
+Used to handle transactions.
+
+COMMIT: Save changes.
+
+ROLLBACK: Undo changes.
+
+SAVEPOINT: Mark a point to roll back to.
+
+Examples:
+
+START TRANSACTION;
+
+UPDATE students SET age = 25 WHERE id = 1;
+
+SAVEPOINT sp1;
+
+UPDATE students SET name = 'Neetu Singh' WHERE id = 1;
+
+ROLLBACK TO sp1;
+
+COMMIT;
+
+📌 Practice Set
+
+✅ 1️⃣ DDL (Data Definition Language) Queries
+
+📌 Create Database
+
+CREATE DATABASE college;
+
+📌 Create Table
+
+CREATE TABLE students (
+
+id INT PRIMARY KEY,
+
+name VARCHAR(50),
+
+age INT
+
+);
+
+📌 Add Column
+
+ALTER TABLE students ADD admission_date DATE;
+
+📌 Modify Column
+
+ALTER TABLE students MODIFY age VARCHAR(10);
+
+📌 Rename Column
+
+ALTER TABLE students CHANGE age student_age INT;
+
+📌 Rename Table
+
+RENAME TABLE students TO college_students;
+
+📌 Drop Column
+
+ALTER TABLE college_students DROP admission_date;
+
+📌 Drop Table
+
+DROP TABLE college_students;
+
+📌 Truncate Table
+
+TRUNCATE TABLE college_students;
+
+✅ 2️⃣ DML (Data Manipulation Language) Queries
+
+📌 Insert Data
+
+INSERT INTO students (id, name, age) VALUES (1, 'Neetu', 20);
+
+INSERT INTO students (id, name, age) VALUES (2, 'Niti', 21 );
+
+📌 Insert Multiple Rows
+
+INSERT INTO students (id, name, age) VALUES
+
+(3, 'Rohan', 21),
+
+(4, 'Sita', 24);
+
+📌 Update Data
+
+UPDATE students SET age = 23 WHERE id = 1;
+
+UPDATE students SET name = 'Neetu Yadav' WHERE id = 1;
+
+📌 Update Multiple Columns
+
+UPDATE students SET name = 'Arpit Singh', age = 24 WHERE id = 2;
+
+📌 Delete Data
+
+DELETE FROM students WHERE id = 4;
+
+📌 Delete All Data
+
+DELETE FROM students;
+
+✅ 3️⃣ DCL (Data Control Language) Queries
+
+📌 Grant Permission
+
+GRANT SELECT, INSERT ON college.* TO 'user1'@'localhost';
+
+📌 Revoke Permission
+
+REVOKE INSERT ON college.* FROM 'user1'@'localhost';
+
+✅ 4️⃣ TCL (Transaction Control Language) Queries
+
+📌 Start Transaction
+
+START TRANSACTION;
+
+📌 Commit Transaction
+
+COMMIT;
+
+📌 Rollback Transaction
+
+ROLLBACK;
+
+📌 Savepoint
+
+START TRANSACTION;
+
+UPDATE students SET age = 24 WHERE id = 1;
+
+SAVEPOINT sp1;
+
+UPDATE students SET name = 'Neetu Sharma' WHERE id = 1;
+
+ROLLBACK TO sp1;
+
+COMMIT;
+
+✅ Extra Useful Queries
+
+📌 Select All Records
+
+SELECT * FROM students;
+
+📌 Select With Condition
+
+SELECT name, age FROM students WHERE age > 22;
+
+GROUP BY, ORDER BY, HAVING, LIKE, DISTINCT, LIMIT, BETWEEN, IN
+
+✅ GROUP BY Related Queries
+
+Example 1: Count students by age
+
+SELECT age, COUNT(*) AS total_students
+
+FROM students
+
+GROUP BY age;
+
+Example 2: Total students by name
+
+SELECT name, COUNT(*) AS name_count
+
+FROM students
+
+GROUP BY name;
+
+✅ ORDER BY Related Queries
+
+Example 1: Order by name ascending
+
+SELECT * FROM students
+
+ORDER BY name ASC;
+
+Example 2: Order by age descending
+
+SELECT * FROM students
+
+ORDER BY age DESC;
+
+Example 3: Order by multiple columns
+
+SELECT * FROM students
+
+ORDER BY age DESC, name ASC;
+
+✅ HAVING Clause
+
+Example: Show age groups with more than 1 student
+
+SELECT age, COUNT(*) AS total
+
+FROM students
+
+GROUP BY age
+
+HAVING COUNT(*) > 1;
+
+✅ LIKE Operator
+
+Example 1: Find names starting with ‘N’
+
+SELECT * FROM students
+
+WHERE name LIKE 'N%';
+
+Example 2: Find names ending with ‘t’
+
+SELECT * FROM students
+
+WHERE name LIKE '%t';
+
+Example 3: Find names containing ‘ee’
+
+SELECT * FROM students
+
+WHERE name LIKE '%ee%';
+
+✅ DISTINCT Keyword
+
+Example: Find unique ages
+
+SELECT DISTINCT age FROM students;
+
+Example: Find unique name and age pairs
+
+SELECT DISTINCT name, age FROM students;
+
+✅ LIMIT Clause
+
+Example 1: Show first 5 students
+
+SELECT * FROM students
+
+LIMIT 5;
+
+Example 2: Show next 5 students (pagination)
+
+SELECT * FROM students
+
+LIMIT 5 OFFSET 5;
+
+✅ BETWEEN Operator
+
+Example: Find students between ages 20 and 25
+
+SELECT * FROM students
+
+WHERE age BETWEEN 20 AND 25;
+
+✅ IN Operator
+
+Example: Find students with age 20, 22, or 25
+
+SELECT * FROM students
+
+WHERE age IN (20, 22, 25);
+
+✅ Combined Example
+
+Example: Group by, having, order by
+
+SELECT age, COUNT(*) AS total
+
+FROM students
+
+GROUP BY age
+
+HAVING COUNT(*) > 1
+
+ORDER BY total DESC;
+
+✅ 1️⃣ JOINS
+
+🔹 What is a JOIN?
+
+A JOIN is used to combine data from two or more tables based on a related column.
+
+📌 INNER JOIN
+
+Example: Join students and courses tables
+
+-- Tables:
+
+-- students(id, name)
+
+-- courses(student_id, course_name)
+
+SELECT students.name, courses.course_name
+
+FROM students
+
+INNER JOIN courses
+
+ON students.id = courses.student_id;
+
+👉 INNER JOIN only returns rows with matching values in both tables.
+
+📌 LEFT JOIN
+
+Example: Get all students and their courses, even if some students have no courses
+
+SELECT students.name, courses.course_name
+
+FROM students
+
+LEFT JOIN courses
+
+ON students.id = courses.student_id;
+
+👉 LEFT JOIN returns all rows from the left table and matching rows from the right table. If there’s no match, it shows NULL.
+
+📌 RIGHT JOIN
+
+Example: Get all courses and the students enrolled, even if some courses have no students
+
+SELECT students.name, courses.course_name
+
+FROM students
+
+RIGHT JOIN courses
+
+ON students.id = courses.student_id;
+
+👉 RIGHT JOIN returns all rows from the right table and matching rows from the left table.
+
+📌 FULL JOIN (Note: MySQL does not have FULL JOIN directly. Use LEFT JOIN + RIGHT JOIN with UNION)
+
+Example: Get all students and all courses, whether they match or not
+
+SELECT students.name, courses.course_name
+
+FROM students
+
+LEFT JOIN courses ON students.id = courses.student_id
+
+UNION
+
+SELECT students.name, courses.course_name
+
+FROM students
+
+RIGHT JOIN courses ON students.id = courses.student_id;
+
+✅ 2️⃣ UNION
+
+🔹 What is UNION?
+
+UNION combines the results of two or more SELECT queries into one result set.
+
+Example: Combine names of students and teachers
+
+SELECT name FROM students
+
+UNION
+
+SELECT name FROM teachers;
+
+👉 UNION removes duplicate values.
+
+UNION ALL keeps duplicates:
+
+SELECT name FROM students
+
+UNION ALL
+
+SELECT name FROM teachers;
+
+✅ 3️⃣ Subqueries
+
+🔹 What is a Subquery?
+
+A subquery is a query inside another query. The inner query runs first and its result is used by the outer query.
+
+📌 Subquery in WHERE
+
+Example: Find students older than the average age
+
+SELECT * FROM students
+
+WHERE age > (SELECT AVG(age) FROM students);
+
+📌 Subquery in FROM
+
+Example: Use a subquery like a temporary table
+
+SELECT avg_table.avg_age
+
+FROM (SELECT AVG(age) AS avg_age FROM students) AS avg_table;
+
+📌 Subquery in SELECT
+
+Example: Show each student with total number of students
+
+SELECT name, age, (SELECT COUNT(*) FROM students) AS total_students
+
+FROM students;
+
+✅ Key Points for Students
+
+✔️ JOINS combine data from multiple tables.
+✔️ UNION combines results from multiple SELECT queries.
+✔️ Subqueries run inside another query to filter or calculate data.
+
+✅ 1️⃣ VIEWS
+
+🔹 What is a View?
+
+A View is a virtual table. It shows data from real tables using a saved SQL query, but does not store any data itself.
+
+📌 Create a View
+
+-- Create a view to show students older than 20
+
+CREATE VIEW view_students AS
+
+SELECT * FROM students WHERE age > 20;
+
+📌 Use the View
+
+SELECT * FROM view_students;
+
+📌 Drop the View
+
+DROP VIEW view_students;
+
+Why use Views?
+✔️ To simplify complex queries.
+✔️ To show only selected data to users.
+
+✅ 2️⃣ INDEXES
+
+🔹 What is an Index?
+
+An Index works like a book index — it helps the database find data faster. It improves the speed of SELECT queries.
+
+📌 Create an Index
+
+-- Add an index on the 'name' column
+
+CREATE INDEX idx_name ON students(name);
+
+📌 Drop an Index
+
+DROP INDEX idx_name ON students;
+
+When to use Indexes?
+✔️ When you often search or filter by that column (like WHERE name = 'Neetu').
+
+✅ 3️⃣ STORED PROCEDURES
+
+🔹 What is a Stored Procedure?
+
+A Stored Procedure is a saved block of SQL code that you can run again and again. It works like a small program inside your database.
+
+📌 Create a Stored Procedure
+
+DELIMITER //
+
+CREATE PROCEDURE GetAllStudents()
+
+BEGIN
+
+SELECT * FROM students;
+
+END //
+
+DELIMITER ;
+
+📌 Run the Stored Procedure
+
+CALL GetAllStudents();
+
+📌 Drop the Stored Procedure
+
+DROP PROCEDURE GetAllStudents;
+
+Why use Stored Procedures?
+✔️ To reuse common tasks.
+✔️ To keep your SQL organized.
+
+✅ 4️⃣ TRIGGERS
+
+🔹 What is a Trigger?
+
+A Trigger is an automatic action that runs when a specific event happens in a table (INSERT, UPDATE, DELETE).
+
+📌 Create a Trigger
+
+Example: Add a log when a new student is inserted.
+
+-- Create a log table
+
+CREATE TABLE student_logs (
+
+id INT AUTO_INCREMENT PRIMARY KEY,
+
+message VARCHAR(255)
+
+);
+
+-- Create the trigger
+
+DELIMITER //
+
+CREATE TRIGGER after_student_insert
+
+AFTER INSERT ON students
+
+FOR EACH ROW
+
+BEGIN
+
+INSERT INTO student_logs (message)
+
+VALUES (CONCAT('New student added: ', NEW.name));
+
+END //
+
+DELIMITER ;
+
+📌 Check the Log
+
+SELECT * FROM student_logs;
+
+📌 Drop the Trigger
+
+DROP TRIGGER after_student_insert;
+
+Why use Triggers?
+
+✔️ To automate tasks like logs, audits, or backups.
+✔️ To keep data consistent.
+
+✅ Key Points for Students
+
+✅ Views — Show selected data using a saved query.
+✅ Indexes — Make searches faster.
+✅ Stored Procedures — Save and reuse SQL code.
+✅ Triggers — Run actions automatically when data changes.

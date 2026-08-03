@@ -1,5 +1,5 @@
 {
-  "session_id": "f7925738-b886-4b9b-9088-48e8c3325f25",
+  "session_id": "7901ddd8-633b-47d8-94cd-d3c1d23e471c",
   "messages": [
     {
       "role": "user",
@@ -7,7 +7,7 @@
     },
     {
       "role": "assistant",
-      "content": "Hello back to you. How can I help today?"
+      "content": "Sir. What can I assist you with today?"
     }
   ]
 }

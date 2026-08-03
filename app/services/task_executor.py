@@ -10,7 +10,10 @@ from app.services.decision_types import (
     INTENT_OPEN_WEBCAM, INTENT_CLOSE_WEBCAM,
     INTENT_GENERATE_IMAGE, INTENT_CONTENT,
     INTENT_GOOGLE_SEARCH, INTENT_YOUTUBE_SEARCH, INTENT_CHAT,
+    INTENT_SYSTEM_STATS, INTENT_SYSTEM_CONTROL,
+    INTENT_SEND_WHATSAPP, INTENT_SEND_EMAIL,
 )
+from app.services.system_service import SystemService
 
 logger = logging.getLogger("J.A.R.V.I.S")
 
@@ -24,12 +27,15 @@ class TaskResponse:
     googlesearches: List[str] = field(default_factory=list)
     youtubesearches: List[str] = field(default_factory=list)
     cam: Optional[dict] = None
+    system_stats: Optional[dict] = None
+    system_control: Optional[dict] = None
 
 class TaskExecutor:
 
     def __init__(self, groq_service=None):
         self.groq_service = groq_service
-        logger.info("[TASK] TaskExecutor initialized (Pollinations.ai for images)")
+        self.system_service = SystemService()
+        logger.info("[TASK] TaskExecutor initialized (Pollinations.ai for images, SystemService for diagnostics)")
 
     def execute(
         self,
@@ -73,6 +79,45 @@ class TaskExecutor:
                 response.cam = {"action": "open"}
                 response.text = "Opening your webcam. Once it's on, send your message again and I'll describe what I see."
             
+            elif intent_type == INTENT_SYSTEM_STATS:
+                stats = self.system_service.get_metrics()
+                response.system_stats = stats
+                if "error" in stats:
+                    response.text = f"I encountered an error trying to gather system stats: {stats['error']}"
+                else:
+                    sys_name = stats["system"]["os"]
+                    cpu = stats["cpu_percent"]
+                    mem_pct = stats["memory"]["percent"]
+                    used_mem = stats["memory"]["used_gb"]
+                    total_mem = stats["memory"]["total_gb"]
+                    disk_pct = stats["disk"]["percent"]
+                    text_parts = [
+                        f"Here is your local system diagnostic report ({sys_name}):",
+                        f"- CPU Usage: {cpu}%",
+                        f"- Memory: {mem_pct}% ({used_mem} GB / {total_mem} GB in use)",
+                        f"- Disk: {disk_pct}% full"
+                    ]
+                    if stats.get("battery"):
+                        bat_pct = stats["battery"]["percent"]
+                        plugged = "charging" if stats["battery"]["power_plugged"] else "discharging"
+                        text_parts.append(f"- Battery: {bat_pct}% ({plugged})")
+                    response.text = "\n".join(text_parts)
+
+            elif intent_type == INTENT_SYSTEM_CONTROL:
+                action = payload.get("action", "unknown")
+                res = self.system_service.execute_action(action)
+                response.system_control = res
+                if res.get("success"):
+                    response.text = res.get("message", "System command executed.")
+                else:
+                    response.text = f"Failed to execute system command: {res.get('error')}"
+
+            elif intent_type == INTENT_SEND_WHATSAPP:
+                tasks.append(("wopen", self._do_send_whatsapp, payload))
+
+            elif intent_type == INTENT_SEND_EMAIL:
+                tasks.append(("wopen", self._do_send_email, payload))
+
             elif intent_type == INTENT_CHAT:
                 pass
 
@@ -127,7 +172,10 @@ class TaskExecutor:
                                 response.text = "I couldn't generate that image — it may violate content guidelines."
                         
                         elif not response.text:
-                            response.text = f"Something went wrong with that task: {err_msg}"
+                            if "didn't find that named contact" in err_msg:
+                                response.text = "I didn't find that named contact."
+                            else:
+                                response.text = f"Something went wrong with that task: {err_msg}"
 
         except FuturesTimeoutError:
             logger.warning("[TASK] Task execution timed out after %ds", TASK_EXECUTION_TIMEOUT)
@@ -238,12 +286,16 @@ class TaskExecutor:
         app_display = payload.get("app_display_name", app_name)
         
         if app_name:
-            import os
-            try:
-                os.system(f"start {app_name}")
+            res = self.system_service.open_application(app_name)
+            if res.get("success"):
                 return f"app:{app_display}"
-            except Exception as e:
-                logger.error("[TASK] Failed to open app %s: %s", app_name, e)
+            else:
+                logger.warning("[TASK] Failed to open app %s locally: %s. Falling back to URL.", app_name, res.get("error"))
+                # Fallback to URL
+                url = f"https://www.{app_name}.com"
+                validated = self._validate_url(url)
+                if validated:
+                    return validated
                 return None
 
         url = payload.get("url", "").strip()
@@ -254,6 +306,13 @@ class TaskExecutor:
 
     def _do_play(self, payload: dict) -> Optional[str]:
         query = (payload.get("query", payload.get("message", "")) or "").strip()[:500]
+        
+        message_lower = payload.get("message", "").lower()
+        if "spotify" in message_lower:
+            if not query:
+                return "https://open.spotify.com"
+            return f"https://open.spotify.com/search/{quote(query, safe='')}"
+            
         if not query:
             return "https://www.youtube.com"
         return f"https://www.youtube.com/results?search_query={quote(query, safe='')}"
@@ -337,3 +396,76 @@ class TaskExecutor:
         if not query:
             return "https://www.youtube.com"
         return f"https://www.youtube.com/results?search_query={quote(query, safe='')}"
+
+    def _get_contact(self, platform: str, name: str) -> Optional[str]:
+        if not name:
+            return None
+        name_lower = name.strip().lower()
+        try:
+            from config import BASE_DIR
+            import json
+            import difflib
+            contacts_file = BASE_DIR / "contacts.json"
+            if contacts_file.exists():
+                with open(contacts_file, "r", encoding="utf-8") as f:
+                    contacts = json.load(f)
+                if platform in contacts:
+                    platform_contacts = contacts[platform]
+                    # 1. Exact match
+                    if name_lower in platform_contacts:
+                        return platform_contacts[name_lower]
+                    
+                    # 2. Difflib close matches
+                    keys = list(platform_contacts.keys())
+                    matches = difflib.get_close_matches(name_lower, keys, n=1, cutoff=0.5)
+                    if matches:
+                        return platform_contacts[matches[0]]
+                    
+                    # 3. Substring matching as fallback
+                    for key, val in platform_contacts.items():
+                        if name_lower in key or key in name_lower:
+                            return val
+                            
+        except Exception:
+            pass
+        return None
+
+    def _do_send_whatsapp(self, payload: dict) -> Optional[str]:
+        contact = payload.get("contact", "")
+        message = payload.get("message", "")
+        
+        number = self._get_contact("whatsapp", contact)
+        if not number:
+            # Check if contact itself might be a raw phone number
+            digits_in_contact = ''.join(c for c in contact if c.isdigit())
+            if len(digits_in_contact) >= 10:
+                number = contact
+            else:
+                raise ValueError("I didn't find that named contact.")
+        
+        digits = ''.join(c for c in number if c.isdigit())
+        text_param = f"&text={quote(message, safe='')}" if message else ""
+        
+        return f"whatsapp://send?phone={digits}{text_param}"
+
+    def _do_send_email(self, payload: dict) -> Optional[str]:
+        contact = payload.get("contact", "")
+        subject = payload.get("subject", "")
+        body = payload.get("body", "")
+        
+        email = self._get_contact("email", contact)
+        if not email:
+            if "@" in contact and "." in contact:
+                email = contact
+            else:
+                raise ValueError("I didn't find that named contact.")
+        
+        url = "https://mail.google.com/mail/?view=cm&fs=1"
+        if email:
+            url += f"&to={quote(email, safe='')}"
+        if subject:
+            url += f"&su={quote(subject, safe='')}"
+        if body:
+            url += f"&body={quote(body, safe='')}"
+            
+        return url

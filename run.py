@@ -40,13 +40,13 @@ if __name__ == "__main__":
         uvicorn.run(
         "app.main:app",
         host="0.0.0.0",
-        port=3000,
-        reload=True
+        port=8000,
+        reload=False
         )
 
     except OSError as e:
         if "address already in use" in str(e).lower() or "10048" in str(e):
-            print("[ERROR] Port 3000 is already in use. Try another port or stop the other process.")
+            print("[ERROR] Port 8000 is already in use. Try another port or stop the other process.")
         
         else:
             print(f"[ERROR] Server failed to start: {e}")

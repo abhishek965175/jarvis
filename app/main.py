@@ -35,6 +35,7 @@ from app.services.brain_service import BrainService
 from app.services.task_executor import TaskExecutor
 from app.services.vision_service import VisionService
 from app.services.task_manager import TaskManager
+from app.services.system_service import SystemService
 
 from config import (
     VECTOR_STORE_DIR, GROQ_API_KEYS, GROQ_MODEL, TAVILY_API_KEY,
@@ -57,6 +58,7 @@ task_executor: TaskExecutor = None
 task_manager: TaskManager = None
 vision_service: VisionService = None
 chat_service: ChatService = None
+system_service: SystemService = None
 
 def print_title():
 
@@ -76,7 +78,17 @@ def print_title():
    ╚══════════════════════════════════════════════════════════╝
 
     """
-    print(title)
+    try:
+        print(title)
+    except UnicodeEncodeError:
+        # Fallback to plain ASCII on terminals that don't support box-drawing characters
+        ascii_title = """
+    ============================================================
+                     J. A. R. V. I. S.
+             Just A Rather Very Intelligent System
+    ============================================================
+        """
+        print(ascii_title)
 
 @asynccontextmanager
 
@@ -84,6 +96,7 @@ async def lifespan(app: FastAPI):
 
     global vector_store_service, groq_service, realtime_service, brain_service
     global task_executor, task_manager, vision_service, chat_service
+    global system_service
     print_title()
     logger.info("=" * 60)
     logger.info("J.A.R.V.I.S - Starting Up...")
@@ -113,6 +126,9 @@ async def lifespan(app: FastAPI):
         logger.info("Initializing Brain service (Groq query classification)...")
         brain_service = BrainService(groq_service=groq_service)
         logger.info("Brain service initialized successfully")
+        logger.info("Initializing System service...")
+        system_service = SystemService()
+        logger.info("System service initialized successfully")
         logger.info("Initializing Task executor...")
         task_executor = TaskExecutor(groq_service=groq_service)
         logger.info("Task executor initialized successfully")
@@ -138,6 +154,7 @@ async def lifespan(app: FastAPI):
         logger.info("  - Groq AI (General): Ready")
         logger.info("  - Groq AI (Realtime): Ready")
         logger.info("  - Brain (Unified Decision): Ready")
+        logger.info("  - System Service (Diagnostics): Ready")
         logger.info("  - Task Executor: Ready")
         logger.info("  - Background Task Manager: Ready")
         logger.info("  - Vision (Groq): Ready")
@@ -271,8 +288,8 @@ _SPLIT_RE = re.compile(r"(?<=[.!?,;:])\s+")
 _MIN_WORDS_FIRST = 1
 _MIN_WORDS = 1
 _MERGE_IF_WORDS = 2
-_TTS_BUFFER_TIMEOUT = 2.0
-_TTS_BUFFER_MIN_WORDS = 4
+_TTS_BUFFER_TIMEOUT = 0.5
+_TTS_BUFFER_MIN_WORDS = 2
 _ABBREV_HOLD_RE = re.compile(r"^(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|Vs|Etc)\.$", re.IGNORECASE)
 
 def _should_hold_sentence_for_continuation(sent: str) -> bool:
@@ -718,6 +735,22 @@ async def text_to_speech(request: TTSRequest):
         headers={"Cache-Control": "no-cache"},
     )
 
+@app.get("/api/system/stats")
+async def get_system_stats():
+    if not system_service:
+        raise HTTPException(status_code=503, detail="System service not initialized")
+    return system_service.get_metrics()
+
+@app.post("/api/system/control")
+async def post_system_control(payload: dict):
+    if not system_service:
+        raise HTTPException(status_code=503, detail="System service not initialized")
+    action = payload.get("action", "lock")
+    res = system_service.execute_action(action)
+    if not res.get("success"):
+        raise HTTPException(status_code=500, detail=res.get("error"))
+    return res
+
 _frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
 
 if _frontend_dir.exists():
@@ -731,8 +764,8 @@ def run():
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",
-        port=3000,
-        reload=True,
+        port=8000,
+        reload=False,
         log_level="info"
     )
 

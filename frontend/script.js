@@ -1,7 +1,7 @@
 
 const API = (typeof window !== 'undefined' && window.location.origin)
-    ? window.location.origin
-    : 'http://localhost:3000';
+    ? ((window.location.port === '5173' || window.location.port === '3000') ? 'http://localhost:8000' : window.location.origin)
+    : 'http://localhost:8000';
 
 let sessionId = null;
 let currentMode = 'jarvis';
@@ -11,7 +11,7 @@ let camStream = null;
 let autoListenMode = false;
 const SPEECH_ERROR_MAX_RETRIES = 3;
 let speechErrorRetryCount = 0;
-const SPEECH_SEND_DELAY_MS = 50;
+const SPEECH_SEND_DELAY_MS = 1500;
 const SPEECH_RESTART_DELAY_MS = 250;
 let speechSendTimeout = null;
 let pendingSendTranscript = null;
@@ -20,7 +20,7 @@ let orb = null;
 let recognition = null;
 let ttsPlayer = null;
 const SETTINGS_KEY = 'jarvis_settings';
-const DEFAULT_SETTINGS = { autoOpenActivity: true, autoOpenSearchResults: true, thinkingSounds: true, voiceInterrupt: true, theme: 'default' };
+const DEFAULT_SETTINGS = { autoOpenActivity: false, autoOpenSearchResults: false, thinkingSounds: true, voiceInterrupt: true, theme: 'default' };
 const PRE_STARTER_FILES = ['starter_1', 'starter_2', 'starter_3', 'starter_4', 'starter_5', 'starter_6', 'starter_7', 'starter_8', 'starter_9', 'starter_10'];
 let PRE_STARTER_CACHE = {};
 let settings = { ...DEFAULT_SETTINGS };
@@ -220,6 +220,8 @@ function init() {
     checkHealth();
     bindEvents();
     setMode(currentMode);
+    initSystemWidget();
+    initSystemActions();
     autoResizeInput();
 }
 
@@ -317,24 +319,26 @@ function initSpeech() {
     if (!SR) { micBtn.title = 'Speech not supported in this browser'; return; }
     recognition = new SR();
     const safariMode = isSafariOrIOS();
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = !safariMode;
     recognition.maxAlternatives = 1;
     recognition.lang = 'en-US';
     recognition.onresult = e => {
         if (!e.results || e.results.length === 0) return;
-        const last = e.results[e.results.length - 1];
-        const transcript = (last && last[0]) ? last[0].transcript.trim() : '';
-        const isFinal = last && last.isFinal;
-        if (speechWidgetText) speechWidgetText.textContent = transcript;
+        let fullTranscript = '';
+        for (let i = 0; i < e.results.length; i++) {
+            fullTranscript += e.results[i][0].transcript;
+        }
+        fullTranscript = fullTranscript.trim();
+        if (speechWidgetText) speechWidgetText.textContent = fullTranscript;
         if (speechWidget) speechWidget.setAttribute('aria-hidden', 'false');
-        if (settings.voiceInterrupt && ttsPlayer && ttsPlayer.playing && transcript.length > 0) {
+        if (settings.voiceInterrupt && ttsPlayer && ttsPlayer.playing && fullTranscript.length > 0) {
             ttsPlayer.stop();
             ttsPlayer.stopped = false;
         }
-        if (isFinal && transcript) {
-            pendingSendTranscript = transcript;
-            clearTimeout(speechSendTimeout);
+        pendingSendTranscript = fullTranscript;
+        clearTimeout(speechSendTimeout);
+        if (fullTranscript.length > 0) {
             speechSendTimeout = setTimeout(() => {
                 if (pendingSendTranscript) {
                     sendMessage(pendingSendTranscript);
@@ -343,10 +347,6 @@ function initSpeech() {
                 speechSendTimeout = null;
                 stopListening();
             }, SPEECH_SEND_DELAY_MS);
-        } else if (!isFinal) {
-            pendingSendTranscript = null;
-            clearTimeout(speechSendTimeout);
-            speechSendTimeout = null;
         }
     };
 
@@ -416,7 +416,10 @@ function startListening() {
 function stopListening() {
     clearTimeout(speechSendTimeout);
     speechSendTimeout = null;
-    pendingSendTranscript = null;
+    if (pendingSendTranscript) {
+        sendMessage(pendingSendTranscript);
+        pendingSendTranscript = null;
+    }
     isListening = false;
     if (micBtn) micBtn.classList.remove('listening');
     if (speechWidget) speechWidget.setAttribute('aria-hidden', 'true');
@@ -562,19 +565,78 @@ function handleActions(actions, contentEl) {
     if (!actions) return;
     if (!contentEl) return;
     const safeOpen = url => {
-        if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
-            try {
-                const w = window.open(url, '_blank', 'noopener');
-                if (!w) showToast('Pop-up blocked. Please allow pop-ups or copy the URL.');
-            } catch (_) {
-                showToast('Could not open link. Please try again.');
+        if (url) {
+            if (url.startsWith('whatsapp://') || url.startsWith('spotify:')) {
+                try {
+                    window.location.href = url;
+                } catch (_) {
+                    showToast('Could not launch desktop application.');
+                }
+            } else if (url.startsWith('http://') || url.startsWith('https://')) {
+                try {
+                    const w = window.open(url, '_blank', 'noopener');
+                    if (!w) showToast('Pop-up blocked. Click the button below to open.');
+                } catch (_) {
+                    showToast('Could not open link. Click the button below to open.');
+                }
             }
         }
     };
-    (actions.wopens || []).forEach(safeOpen);
-    (actions.plays || []).forEach(safeOpen);
-    (actions.googlesearches || []).forEach(safeOpen);
-    (actions.youtubesearches || []).forEach(safeOpen);
+
+    let linkContainer = null;
+    const addActionButton = (url, label) => {
+        if (!linkContainer) {
+            linkContainer = document.createElement('div');
+            linkContainer.className = 'msg-actions-links';
+            contentEl.appendChild(linkContainer);
+        }
+        
+        const btn = document.createElement('a');
+        btn.href = url;
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+            btn.target = '_blank';
+            btn.rel = 'noopener';
+        }
+        btn.className = 'msg-action-link-btn';
+        
+        let icon = '';
+        let displayLabel = label;
+        if (url.startsWith('whatsapp://') || url.includes('whatsapp.com')) {
+            displayLabel = 'Open WhatsApp';
+            icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.457L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.413 9.863-9.83.001-2.624-1.013-5.091-2.855-6.937C16.638 1.993 14.167 1.98 12.01 1.98c-5.44 0-9.866 4.414-9.87 9.831-.001 1.77.463 3.5 1.34 5.03l-.99 3.619 3.755-.986c1.507.82 3.167 1.253 4.812 1.253zM17.47 15.3c-.3-.15-1.77-.874-2.043-.974-.275-.099-.475-.149-.675.15-.2.3-.77.974-.944 1.173-.175.2-.35.225-.65.075-.3-.15-1.263-.465-2.403-1.485-.888-.795-1.487-1.777-1.663-2.074-.177-.3-.019-.461.13-.61.135-.133.3-.349.45-.523.15-.174.2-.299.3-.499.1-.2.05-.375-.025-.524-.075-.15-.675-1.625-.925-2.225-.244-.589-.493-.51-.675-.52l-.574-.01c-.2 0-.525.075-.8.376-.275.301-1.05 1.027-1.05 2.505 0 1.478 1.075 2.903 1.225 3.102.15.2 2.115 3.227 5.123 4.526.715.31 1.273.495 1.71.635.717.226 1.37.194 1.888.117.577-.087 1.77-.724 2.02-.1424.25-.699.25-1.299.175-1.425-.075-.125-.275-.2-.575-.35z"/></svg>';
+        } else if (url.startsWith('spotify:')) {
+            displayLabel = 'Play on Spotify';
+            icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.54.659.301 1.02zm1.44-3.3c-.301.42-.84.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.781-.18-.6.18-1.2.78-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.54-1.02.72-1.56.421z"/></svg>';
+        } else if (url.includes('youtube.com')) {
+            displayLabel = 'Play on YouTube';
+            icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M23.498 6.163a3.003 3.003 0 0 0-2.11-2.11C19.518 3.545 12 3.545 12 3.545s-7.518 0-9.388.508a3.003 3.003 0 0 0-2.11 2.11C0 8.033 0 12 0 12s0 3.967.502 5.837a3.003 3.003 0 0 0 2.11 2.11c1.87.508 9.388.508 9.388.508s7.518 0 9.388-.508a3.003 3.003 0 0 0 2.11-2.11C24 15.967 24 12 24 12s0-3.967-.502-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>';
+        } else if (url.includes('google.com/search')) {
+            displayLabel = 'Google Search';
+            icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.577 0-6.49-2.915-6.49-6.499 0-3.584 2.913-6.501 6.49-6.501 1.633 0 3.12.605 4.267 1.602l3.093-3.092C19.167 2.052 15.952 1 12.24 1c-6.627 0-12 5.373-12 12s5.373 12 12 12c6.273 0 11.5-4.5 11.5-11 0-.672-.06-1.32-.17-1.942H12.24z"/></svg>';
+        } else {
+            icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>';
+        }
+        
+        btn.innerHTML = `${icon}<span>${displayLabel}</span>`;
+        linkContainer.appendChild(btn);
+    };
+
+    (actions.wopens || []).forEach(url => {
+        safeOpen(url);
+        addActionButton(url, 'Open Link');
+    });
+    (actions.plays || []).forEach(url => {
+        safeOpen(url);
+        addActionButton(url, 'Play Media');
+    });
+    (actions.googlesearches || []).forEach(url => {
+        safeOpen(url);
+        addActionButton(url, 'Google Search');
+    });
+    (actions.youtubesearches || []).forEach(url => {
+        safeOpen(url);
+        addActionButton(url, 'YouTube Search');
+    });
     if (actions.images && actions.images.length > 0) {
         const wrap = document.createElement('div');
         wrap.className = 'msg-actions-images';
@@ -644,6 +706,9 @@ function handleActions(actions, contentEl) {
                 }
             })();
         }
+    }
+    if (actions.system_stats) {
+        openSystemWidget();
     }
 }
 
@@ -988,6 +1053,15 @@ function bindEvents() {
             updatePanelOverlay();
         });
     }
+    const settingsReset = $('settings-reset');
+    if (settingsReset) {
+        settingsReset.addEventListener('click', () => {
+            settings = { ...DEFAULT_SETTINGS };
+            saveSettings();
+            loadSettings();
+            showToast('Settings reset to defaults');
+        });
+    }
     if (toggleAutoActivity) {
         toggleAutoActivity.addEventListener('change', () => {
             settings.autoOpenActivity = toggleAutoActivity.checked;
@@ -1019,14 +1093,26 @@ function bindEvents() {
             applyTheme(settings.theme);
         });
     }
+    const headerLeftEl = document.querySelector('.header-left');
+    if (headerLeftEl) {
+        headerLeftEl.addEventListener('click', newChat);
+    }
 }
 
 function autoResizeInput() {
     messageInput.style.height = 'auto';
     messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
 }
-
 function updatePanelOverlay() {
+    if (activityPanel) {
+        activityPanel.setAttribute('aria-hidden', activityPanel.classList.contains('open') ? 'false' : 'true');
+    }
+    if (searchResultsWidget) {
+        searchResultsWidget.setAttribute('aria-hidden', searchResultsWidget.classList.contains('open') ? 'false' : 'true');
+    }
+    if (settingsPanel) {
+        settingsPanel.setAttribute('aria-hidden', settingsPanel.classList.contains('open') ? 'false' : 'true');
+    }
     if (!panelOverlay) return;
     const anyOpen = (activityPanel && activityPanel.classList.contains('open')) ||
         (searchResultsWidget && searchResultsWidget.classList.contains('open')) ||
@@ -1504,3 +1590,168 @@ async function sendMessage(textOverride) {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+/* ========================================
+   SYSTEM RESOURCE DIAGNOSTICS & PC CONTROLS
+   ======================================== */
+
+let systemPollingInterval = null;
+
+function initSystemWidget() {
+    const systemWidget = $('system-widget');
+    const systemToggle = $('system-toggle');
+    const systemWidgetClose = $('system-widget-close');
+
+    if (systemToggle && systemWidget) {
+        systemToggle.addEventListener('click', () => {
+            const isVisible = systemWidget.classList.contains('visible');
+            if (isVisible) {
+                closeSystemWidget();
+            } else {
+                openSystemWidget();
+            }
+        });
+    }
+    if (systemWidgetClose) {
+        systemWidgetClose.addEventListener('click', () => {
+            closeSystemWidget();
+        });
+    }
+}
+
+function openSystemWidget() {
+    const systemWidget = $('system-widget');
+    const systemToggle = $('system-toggle');
+    if (!systemWidget) return;
+
+    // Close other sidebars
+    if (activityPanel) activityPanel.classList.remove('open');
+    if (searchResultsWidget) searchResultsWidget.classList.remove('open');
+    if (settingsPanel) settingsPanel.classList.remove('open');
+    updatePanelOverlay();
+
+    systemWidget.classList.add('visible');
+    systemWidget.setAttribute('aria-hidden', 'false');
+    if (systemToggle) systemToggle.classList.add('active');
+    
+    // Start Polling Stats
+    updateSystemStats();
+    clearInterval(systemPollingInterval);
+    systemPollingInterval = setInterval(updateSystemStats, 2000);
+}
+
+function closeSystemWidget() {
+    const systemWidget = $('system-widget');
+    const systemToggle = $('system-toggle');
+    if (!systemWidget) return;
+
+    systemWidget.classList.remove('visible');
+    systemWidget.setAttribute('aria-hidden', 'true');
+    if (systemToggle) systemToggle.classList.remove('active');
+    clearInterval(systemPollingInterval);
+}
+
+async function updateSystemStats() {
+    try {
+        const r = await fetch(`${API}/api/system/stats`);
+        if (!r.ok) return;
+        const data = await r.json();
+        if (data.error) return;
+
+        // Update dials (CPU, Memory, Disk)
+        updateMetricRing('cpu', data.cpu_percent);
+        updateMetricRing('mem', data.memory.percent, `${data.memory.used_gb}/${data.memory.total_gb} GB`);
+        updateMetricRing('disk', data.disk.percent);
+
+        // Update system info
+        $('sys-os').textContent = `${data.system.os} ${data.system.os_release}`;
+        $('sys-uptime').textContent = data.system.uptime_hours;
+        
+        const batRow = $('battery-row');
+        if (data.battery) {
+            batRow.style.display = '';
+            const plugged = data.battery.power_plugged ? ' (Charging)' : '';
+            $('sys-battery').textContent = `${data.battery.percent}%${plugged}`;
+        } else {
+            batRow.style.display = 'none';
+        }
+
+        // Update processes list
+        const procList = $('processes-list');
+        if (data.top_processes && data.top_processes.length > 0) {
+            procList.innerHTML = data.top_processes.map(p => `
+                <div class="process-item">
+                    <span class="process-name">${p.name}</span>
+                    <span class="process-mem">${p.mem_mb} MB</span>
+                </div>
+            `).join('');
+        } else {
+            procList.innerHTML = '<div class="process-empty">No processes running</div>';
+        }
+
+    } catch (e) {
+        console.error('[SYSTEM] Stats poll error:', e);
+    }
+}
+
+function updateMetricRing(idPrefix, pct, subtext = null) {
+    const ring = $(`${idPrefix}-ring`);
+    const valEl = $(`${idPrefix}-val`);
+    const circle = $(`${idPrefix}-circle`);
+    
+    if (valEl) valEl.textContent = `${Math.round(pct)}%`;
+    if (circle) circle.style.setProperty('--percent', pct);
+    
+    if (ring) {
+        const radius = 34;
+        const circumference = 2 * Math.PI * radius; // ~213.628
+        const offset = circumference - (pct / 100) * circumference;
+        ring.style.strokeDashoffset = offset;
+    }
+    
+    if (subtext) {
+        const subEl = $(`${idPrefix}-sub`);
+        if (subEl) subEl.textContent = subtext;
+    }
+}
+
+function initSystemActions() {
+    const bindAction = (btnId, actionName, confirmMsg) => {
+        const btn = $(btnId);
+        if (btn) {
+            btn.addEventListener('click', async () => {
+                try {
+                    const r = await fetch(`${API}/api/system/control`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: actionName })
+                    });
+                    if (r.ok) {
+                        const res = await r.json();
+                        showToast(res.message || confirmMsg);
+                        updateSystemStats();
+                    } else {
+                        const err = await r.json();
+                        showToast(`Failed: ${err.detail || 'Error'}`);
+                    }
+                } catch (e) {
+                    showToast('Communication error.');
+                }
+            });
+        }
+    };
+    
+    bindAction('btn-sys-lock', 'lock', 'Workstation locked.');
+    bindAction('btn-sys-sleep', 'sleep', 'Sleep mode initiated.');
+    bindAction('btn-sys-mute', 'mute', 'Volume muted/unmuted.');
+    bindAction('btn-sys-playpause', 'play_pause', 'Playback toggled.');
+    bindAction('btn-sys-volup', 'volume_up', 'Volume increased.');
+    bindAction('btn-sys-voldown', 'volume_down', 'Volume decreased.');
+    bindAction('btn-sys-brightup', 'brightness_up', 'Brightness increased.');
+    bindAction('btn-sys-brightdown', 'brightness_down', 'Brightness decreased.');
+    bindAction('btn-sys-taskmgr', 'taskmgr', 'Task Manager opened.');
+    bindAction('btn-sys-clean', 'clean_temp', 'Temporary files cleaned.');
+    bindAction('btn-sys-shutdown', 'shutdown', 'Shutdown initiated.');
+    bindAction('btn-sys-restart', 'restart', 'Restart initiated.');
+    bindAction('btn-sys-cancel', 'abort_shutdown', 'Shutdown/Restart cancelled.');
+}

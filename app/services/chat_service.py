@@ -367,17 +367,18 @@ class ChatService:
             yield {"_activity": {"event": "routing", "route": "task" if category == CATEGORY_TASK else "mixed"}}
 
             task_types = []
+            decisions = []
             task_elapsed_ms = 0
             task_method = "default"
             if self.brain_service:
-                task_types, task_method, task_elapsed_ms = self.brain_service.classify_task(
+                task_types, decisions, task_method, task_elapsed_ms = self.brain_service.classify_task(
                     user_message, chat_history, key_index=brain_idx if brain_idx is not None else 0
                 )
                 
             task_name = ", ".join(task_types[:3]) if task_types else "task"
             yield {"_activity": {"event": "intent_classified", "intent": task_name}}
 
-            intents = self.brain_service.extract_task_payloads(user_message, task_types, chat_history) if self.brain_service else []
+            intents = self.brain_service.extract_task_payloads(user_message, task_types, decisions, chat_history) if self.brain_service else []
 
             instant_intents = [(t, p) for t, p in intents if t not in HEAVY_INTENTS]
             heavy_intents = [(t, p) for t, p in intents if t in HEAVY_INTENTS]
@@ -392,7 +393,8 @@ class ChatService:
                 has_instant_actions = (
                     instant_response.wopens or instant_response.plays or
                     instant_response.googlesearches or instant_response.youtubesearches or
-                    instant_response.cam
+                    instant_response.cam or instant_response.system_stats or
+                    instant_response.system_control
                 )
 
                 if has_instant_actions:
@@ -404,6 +406,8 @@ class ChatService:
                         "googlesearches": instant_response.googlesearches,
                         "youtubesearches": instant_response.youtubesearches,
                         "cam": instant_response.cam,
+                        "system_stats": instant_response.system_stats,
+                        "system_control": instant_response.system_control,
                     }
 
                     action_summary = []
@@ -411,6 +415,8 @@ class ChatService:
                     if instant_response.plays: action_summary.append("play")
                     if instant_response.googlesearches or instant_response.youtubesearches: action_summary.append("search")
                     if instant_response.cam: action_summary.append("camera")
+                    if instant_response.system_stats: action_summary.append("system_stats")
+                    if instant_response.system_control: action_summary.append("system_control")
                     yield {"_activity": {"event": "actions_emitted", "message": ", ".join(action_summary) or "actions"}}
                     yield {"_actions": actions}
 
@@ -485,7 +491,7 @@ class ChatService:
                 bg_labels = []
 
                 for bt in bg_task_ids:
-                    if bt["type"] == "generate image":
+                    if bt["type"] in ("generate_image", "generate image"):
                         bg_labels.append("image generation")
                     elif bt["type"] == "content":
                         bg_labels.append("content writing")

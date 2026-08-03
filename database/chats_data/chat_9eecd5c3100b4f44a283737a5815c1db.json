@@ -1,0 +1,13 @@
+{
+  "session_id": "9eecd5c3-100b-4f44-a283-737a5815c1db",
+  "messages": [
+    {
+      "role": "user",
+      "content": "open youtube"
+    },
+    {
+      "role": "assistant",
+      "content": "I've opened YouTube for you."
+    }
+  ]
+}
