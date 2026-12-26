@@ -8,3 +8,4 @@ database/
 .vscode/
 .idea/
 *.log
+contacts.json
